@@ -20,11 +20,36 @@
 
 from unittest import mock
 
+import pytest
+from dojson.errors import MissingRule
 from helpers import load_fixture_file, mock_contributor_fetch, validate
 
 from cds_dojson.marc21.fields.videos.utils import language_to_isocode
 from cds_dojson.marc21.models.videos.video import model
 from cds_dojson.marc21.utils import create_record
+
+
+def test_strict_conversion_ignores_field_order(app):
+    """Use the MARC field order without treating it as a field to translate."""
+    blob = create_record('<record><controlfield tag="001">42</controlfield></record>')
+    order = blob["__order__"]
+    with app.app_context():
+        record = model.do(blob, ignore_missing=False)
+
+    assert record["recid"] == 42
+    assert "__order__" not in record
+    assert blob["__order__"] == order
+
+
+def test_strict_conversion_reports_unknown_field(app):
+    """Identify the first unmapped tag in an ordered MARC record."""
+    blob = create_record(
+        '<record><controlfield tag="001">42</controlfield>'
+        '<datafield tag="999" ind1=" " ind2=" ">'
+        '<subfield code="a">unknown</subfield></datafield></record>'
+    )
+    with app.app_context(), pytest.raises(MissingRule, match="999__"):
+        model.do(blob, ignore_missing=False)
 
 
 def test_required_fields(app):

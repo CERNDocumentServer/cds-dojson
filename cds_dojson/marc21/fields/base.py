@@ -31,6 +31,12 @@ from dojson.utils import (
 from ..models.base import model
 
 
+@model.over("__order__", "^__order__$")
+def field_order(self, key, value):
+    """Skip the ordering metadata emitted by GroupableOrderedDict."""
+    raise IgnoreKey(key)
+
+
 @model.over("recid", "^001")
 def recid(self, key, value):
     """Record Identifier."""
